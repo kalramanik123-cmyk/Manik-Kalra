@@ -1,0 +1,167 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: products
+    // Document ID: auto-generated
+    // Fields:
+    //   - name: string (required)
+    //   - description: string (optional)
+    //   - price: number (required, positive)
+    //   - category: string (required, enum: ['men', 'women', 'kids'])
+    //   - image: string (required, URL)
+    //   - sizes: list (optional, strings)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: orders
+    // Document ID: auto-generated
+    // Fields:
+    //   - userId: string (required)
+    //   - items: list (required, objects)
+    //   - total: number (required, positive)
+    //   - status: string (required, enum: ['processing', 'shipped', 'delivered', 'cancelled'])
+    //   - shippingAddress: map (required)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: users
+    // Document ID: user UID
+    // Fields:
+    //   - email: string (required, email)
+    //   - role: string (required, enum: ['admin', 'customer'])
+    //   - displayName: string (optional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        ((exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+          (request.auth.token.email == "kalramanik123@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isPositive(val) {
+      return val is number && val > 0;
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidProduct(data) {
+      return hasRequiredFields(data, ['name', 'price', 'category', 'image', 'createdAt']) &&
+             hasOnlyAllowedFields(data, ['name', 'description', 'price', 'salePrice', 'onSale', 'category', 'image', 'sizes', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 200 &&
+             isPositive(data.price) &&
+             (data.salePrice == null || isPositive(data.salePrice)) &&
+             (data.onSale == null || data.onSale is bool) &&
+             data.category in ['men', 'women', 'kids'] &&
+             isValidUrl(data.image) &&
+             (data.description == null || (data.description is string && data.description.size() < 2000)) &&
+             (data.sizes == null || data.sizes is list) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidUser(data) {
+      return hasRequiredFields(data, ['email', 'role']) &&
+             hasOnlyAllowedFields(data, ['email', 'role', 'displayName']) &&
+             isValidEmail(data.email) &&
+             data.role in ['admin', 'customer'] &&
+             (data.displayName == null || (data.displayName is string && data.displayName.size() < 100));
+    }
+
+    function isValidOrder(data) {
+      return hasRequiredFields(data, ['userId', 'items', 'total', 'status', 'shippingAddress', 'createdAt']) &&
+             hasOnlyAllowedFields(data, ['userId', 'items', 'total', 'status', 'shippingAddress', 'createdAt', 'couponCode', 'discountAmount']) &&
+             data.userId == request.auth.uid &&
+             data.items is list && data.items.size() > 0 &&
+             isPositive(data.total) &&
+             data.status in ['processing', 'shipped', 'delivered', 'cancelled'] &&
+             data.shippingAddress is map &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidCoupon(data) {
+      return hasRequiredFields(data, ['code', 'discountType', 'discountValue', 'active']) &&
+             hasOnlyAllowedFields(data, ['code', 'discountType', 'discountValue', 'minPurchase', 'expiryDate', 'active', 'usageLimit', 'usageCount']) &&
+             data.code is string && data.code.size() > 0 &&
+             data.discountType in ['percentage', 'fixed'] &&
+             isPositive(data.discountValue) &&
+             (data.minPurchase == null || isPositive(data.minPurchase)) &&
+             (data.expiryDate == null || data.expiryDate is timestamp) &&
+             data.active is bool &&
+             (data.usageLimit == null || data.usageLimit is number) &&
+             (data.usageCount == null || data.usageCount is number);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    // Coupons: Publicly readable (for validation), only admin can write
+    match /coupons/{couponId} {
+      allow read: if true;
+      allow write: if isAdmin() && isValidCoupon(request.resource.data);
+    }
+
+    // Products: Publicly readable, only admin can write
+    match /products/{productId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidProduct(request.resource.data);
+      allow update: if isAdmin() && isValidProduct(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Users: Only owner or admin can read/write
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && 
+                      ((isOwner(userId) && request.resource.data.role == 'customer') || isAdmin());
+      allow update: if isAuthenticated() && isValidUser(request.resource.data) && 
+                      ((isOwner(userId) && request.resource.data.role == resource.data.role) || isAdmin());
+    }
+
+    // Orders: Only owner or admin can read/write
+    match /orders/{orderId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidOrder(request.resource.data);
+      allow update: if isAdmin() && isValidOrder(request.resource.data);
+    }
+
+    // Settings: Publicly readable, only admin can write
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}

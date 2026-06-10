@@ -1,0 +1,208 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "A fashion item for sale in the store.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the product."
+        },
+        "description": {
+          "type": "string",
+          "description": "A detailed description of the product."
+        },
+        "price": {
+          "type": "number",
+          "description": "The price of the product in INR."
+        },
+        "salePrice": {
+          "type": "number",
+          "description": "The discounted price of the product in INR."
+        },
+        "onSale": {
+          "type": "boolean",
+          "description": "Whether the product is currently on sale."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["men", "women", "kids"],
+          "description": "The target category for the product."
+        },
+        "image": {
+          "type": "string",
+          "format": "uri",
+          "description": "The URL of the product image."
+        },
+        "sizes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Available sizes for the product."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the product was added."
+        }
+      },
+      "required": ["name", "price", "category", "image"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A customer's purchase order.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The UID of the customer who placed the order."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productId": { "type": "string" },
+              "name": { "type": "string" },
+              "price": { "type": "number" },
+              "quantity": { "type": "number" },
+              "size": { "type": "string" }
+            }
+          }
+        },
+        "total": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["processing", "shipped", "delivered", "cancelled"]
+        },
+        "shippingAddress": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "User": {
+      "title": "User",
+      "description": "A registered customer or admin.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "customer"] },
+        "displayName": { "type": "string" }
+      }
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "A discount coupon code.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "description": "The unique coupon code." },
+        "discountType": { "type": "string", "enum": ["percentage", "fixed"], "description": "Type of discount." },
+        "discountValue": { "type": "number", "description": "The value of the discount (percentage or amount)." },
+        "minPurchase": { "type": "number", "description": "Minimum purchase amount required to use the coupon." },
+        "expiryDate": { "type": "string", "format": "date-time", "description": "When the coupon expires." },
+        "active": { "type": "boolean", "description": "Whether the coupon is currently active." },
+        "usageLimit": { "type": "number", "description": "Maximum number of times this coupon can be used." },
+        "usageCount": { "type": "number", "description": "Number of times this coupon has been used." }
+      },
+      "required": ["code", "discountType", "discountValue", "active"]
+    },
+    "SiteSettings": {
+      "title": "Site Settings",
+      "description": "Global configuration for the website content and appearance.",
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "subtitle": { "type": "string" },
+            "imageUrl": { "type": "string" },
+            "ctaText": { "type": "string" }
+          }
+        },
+        "announcement": {
+          "type": "object",
+          "properties": {
+            "text": { "type": "string" },
+            "enabled": { "type": "boolean" }
+          }
+        },
+        "about": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "content": { "type": "string" },
+            "imageUrl": { "type": "string" }
+          }
+        },
+        "contact": {
+          "type": "object",
+          "properties": {
+            "address": { "type": "string" },
+            "phone": { "type": "string" },
+            "email": { "type": "string" },
+            "hours": { "type": "string" }
+          }
+        },
+        "shopPhotos": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "theme": {
+          "type": "object",
+          "properties": {
+            "primaryColor": { "type": "string" },
+            "fontFamily": { "type": "string" }
+          }
+        },
+        "socialLinks": {
+          "type": "object",
+          "properties": {
+            "instagram": { "type": "string" },
+            "facebook": { "type": "string" },
+            "twitter": { "type": "string" },
+            "whatsapp": { "type": "string" }
+          }
+        },
+        "saleSection": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "title": { "type": "string" },
+            "subtitle": { "type": "string" }
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Collection of all products available in the store."
+    },
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Collection of all customer orders."
+    },
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Collection of user profile data."
+    },
+    "/coupons/{couponId}": {
+      "schema": "Coupon",
+      "description": "Collection of discount coupons."
+    },
+    "/settings/global": {
+      "schema": "SiteSettings",
+      "description": "Global site configuration document."
+    }
+  }
+}

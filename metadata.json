@@ -1,0 +1,6 @@
+{
+  "name": "Kasturi Readymade Store",
+  "description": "A clean, minimalist e-commerce store for fashion apparel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
